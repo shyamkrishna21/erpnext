@@ -116,5 +116,15 @@ def has_global(jenv_globals, path):
 
 
 def format_message_value(value, df=None, doc=None, currency=None, translated=False, format=None):
-	# `doc` is dropped: resolving its currency would read the database unchecked
+	# Read only the currency already present in the message context. Passing doc
+	# to format_value would also allow lookups on linked records.
+	if (
+		not currency
+		and isinstance(doc, MessageDoc)
+		and isinstance(df, dict)
+		and df.get("fieldtype") == "Currency"
+		and df.get("options") == "currency"
+	):
+		currency = doc.get("currency")
+
 	return frappe.format_value(value, df=df, currency=currency, translated=translated, format=format)
