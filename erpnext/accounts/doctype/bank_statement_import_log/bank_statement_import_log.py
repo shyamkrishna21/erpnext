@@ -517,7 +517,13 @@ class BankStatementImportLog(Document):
 
 		total_transactions = len(final_transactions)
 
+		# A blank Currency field reloads as zero. Check the last row on the statement's
+		# end date to distinguish a missing balance from an explicit zero.
+		has_closing_balance = False
 		for transaction in final_transactions:
+			if transaction["date"] == str(self.end_date):
+				has_closing_balance = get_float_amount(transaction.get("balance")) is not None
+
 			bank_tx = frappe.get_doc(
 				{
 					"doctype": "Bank Transaction",
@@ -559,7 +565,7 @@ class BankStatementImportLog(Document):
 			docname=self.name,
 		)
 
-		if self.closing_balance is not None and self.end_date:
+		if has_closing_balance and self.closing_balance is not None and self.end_date:
 			_set_closing_balance_as_per_statement(
 				self.bank_account, frappe.utils.getdate(self.end_date), self.closing_balance
 			)
@@ -1063,7 +1069,7 @@ def render_pdf_pages(
 
 
 def get_float_amount(amount):
-	if not amount:
+	if amount is None or amount == "":
 		return None
 
 	if isinstance(amount, str):
