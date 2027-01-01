@@ -663,6 +663,30 @@ class TestBankStatementImportLog(ERPNextTestSuite, AccountsTestMixin):
 		)
 		return doc.insert()
 
+	def test_mixed_statement_date_formats(self):
+		doc = self._create_csv_import_log(
+			"Date,Description,Amount,Balance\n"
+			"30 Jul 26,Payment,-50,100\n"
+			"31 July 26,Refund,20,120\n"
+			"29 Jul 26,Salary,150,150\n"
+		)
+		self.assertEqual(doc.start_date, getdate("2026-07-29"))
+		self.assertEqual(doc.end_date, getdate("2026-07-31"))
+		self.assertEqual(doc.closing_balance, 120)
+
+		transactions = get_statement_details(doc.name)["final_transactions"]
+		self.assertEqual([t["date"] for t in transactions], ["2026-07-30", "2026-07-31", "2026-07-29"])
+
+	def test_ambiguous_date_uses_statement_format(self):
+		doc = self._create_csv_import_log(
+			"Date,Description,Amount\n"
+			"07/01/2026,Salary deposit,100\n"
+			"07/20/2026,Card payment,-25\n"
+			"07/21/2026,Refund,10\n"
+		)
+		self.assertEqual(doc.start_date, getdate("2026-07-01"))
+		self.assertEqual(get_statement_details(doc.name)["final_transactions"][0]["date"], "2026-07-01")
+
 	def test_csv_update_column_mapping(self):
 		"""Overriding the column mapping recomputes the transaction count."""
 		csv_text = "Date,Narration,Amount\n01/04/2024,UPI PAYMENT,500.00\n03/04/2024,SALARY,20000.00\n"
