@@ -490,10 +490,15 @@ def get_amount_in_rule_currency(amount, rule, doc):
 		return amount * conversion_rate
 
 	# stored rates only: an external fetch is refused for website users and slow per row
-	exchange_rate = get_stored_rate_either_way(
+	exchange_rate = get_pricing_rule_exchange_rate(
 		currency, rule.currency, getdate(doc.get("transaction_date") or doc.get("posting_date"))
 	)
 	return amount * flt(exchange_rate) if exchange_rate else None
+
+
+@request_cache
+def get_pricing_rule_exchange_rate(from_currency, to_currency, transaction_date):
+	return get_stored_rate_either_way(from_currency, to_currency, transaction_date)
 
 
 def if_all_rules_same(pricing_rules, fields):

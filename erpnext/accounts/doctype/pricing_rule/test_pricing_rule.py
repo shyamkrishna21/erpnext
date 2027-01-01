@@ -2364,6 +2364,32 @@ class TestPricingRule(ERPNextTestSuite):
 		make_usd_invoice(conversion_rate=100).submit()
 		self.assertEqual(make_usd_invoice().items[0].discount_percentage, 10)
 
+	def test_pricing_rule_exchange_rate_is_read_once_per_currency_pair_and_date(self):
+		from erpnext.accounts.doctype.pricing_rule.utils import get_amount_in_rule_currency
+
+		for date, rate in [(today(), 0.8), (add_days(today(), -1), 0.75)]:
+			frappe.get_doc(
+				doctype="Currency Exchange",
+				from_currency="USD",
+				to_currency="GBP",
+				date=date,
+				exchange_rate=rate,
+				for_selling=1,
+			).insert()
+
+		doc = frappe._dict(
+			currency="USD", transaction_date=today(), company="_Test Company", conversion_rate=80
+		)
+		rule = frappe._dict(currency="GBP", min_amt=70)
+		with patch.object(frappe.db, "sql", wraps=frappe.db.sql) as sql:
+			self.assertEqual(get_amount_in_rule_currency(100, rule, doc), 80)
+			self.assertEqual(get_amount_in_rule_currency(200, rule, doc), 160)
+			doc.transaction_date = add_days(today(), -1)
+			self.assertEqual(get_amount_in_rule_currency(100, rule, doc), 75)
+
+		queries = [call for call in sql.call_args_list if "tabCurrency Exchange" in str(call.args[0])]
+		self.assertEqual(len(queries), 2)
+
 	def test_mixed_conditions_does_not_count_free_item(self):
 		item = make_item(
 			"PR Mixed Item", {"is_stock_item": 0, "item_group": "_Test Item Group Desktops"}
