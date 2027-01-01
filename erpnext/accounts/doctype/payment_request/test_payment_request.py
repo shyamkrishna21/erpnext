@@ -516,6 +516,22 @@ class TestPaymentRequest(ERPNextTestSuite):
 		pr2.grand_total = 900
 		self.assertRaises(frappe.ValidationError, pr2.save)
 
+	def test_payment_request_message_uses_order_currency(self):
+		order = make_sales_order(currency="USD")
+		request = frappe.get_doc(
+			doctype="Payment Request",
+			reference_doctype=order.doctype,
+			reference_name=order.name,
+			message='{{ frappe.format(doc.grand_total, {"fieldtype": "Currency", "options": "currency"}, doc) }}',
+		)
+		self.assertEqual(request.get_message(), order.get_formatted("grand_total"))
+
+		request.message = (
+			'{{ frappe.format(doc.grand_total, {"fieldtype": "Currency", "options": "currency"}, '
+			'doc, currency="EUR") }}'
+		)
+		self.assertEqual(request.get_message(), order.get_formatted("grand_total", currency="EUR"))
+
 	def test_conversion_on_foreign_currency_accounts(self):
 		po_doc = create_purchase_order(supplier="_Test Supplier USD", currency="USD", do_not_submit=1)
 		po_doc.conversion_rate = 80
