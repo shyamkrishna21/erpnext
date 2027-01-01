@@ -120,6 +120,7 @@ class TestBankStatementImportLog(ERPNextTestSuite, AccountsTestMixin):
 		self.assertEqual(get_float_amount("100.00 DR"), 100.00)
 
 		# Numbers should be returned as floats
+		self.assertEqual(get_float_amount(0), 0.0)
 		self.assertEqual(get_float_amount(100), 100.00)
 
 		# Random strings and characters should not throw a ValueError but return None
@@ -678,6 +679,40 @@ class TestBankStatementImportLog(ERPNextTestSuite, AccountsTestMixin):
 		doc.reload()
 		self.assertEqual(doc.number_of_transactions, 0)
 		self.assertEqual(len(details["final_transactions"]), 0)
+
+	def test_import_without_balance_keeps_existing_bank_account_balance(self):
+		balance = frappe.get_doc(
+			doctype="Bank Account Balance", bank_account=self.bank_account, date="2026-04-30", balance=450
+		).insert()
+		doc = self._create_csv_import_log("Date,Description,Amount\n30/04/2026,Payment,-50\n")
+		# Import runs in a separate request, after the Currency field has been saved and reloaded.
+		doc.reload()
+		doc.insert_transactions()
+		balance.reload()
+		self.assertEqual(balance.balance, 450)
+
+	def test_import_with_blank_balance_on_last_transaction(self):
+		doc = self._create_csv_import_log(
+			"Date,Description,Amount,Balance\n30/04/2026,Deposit,100,100\n30/04/2026,Payment,-50,\n"
+		)
+		doc.reload()
+		doc.insert_transactions()
+		self.assertFalse(
+			frappe.db.exists(
+				"Bank Account Balance", {"bank_account": self.bank_account, "date": "2026-04-30"}
+			)
+		)
+
+	def test_import_with_zero_closing_balance(self):
+		doc = self._create_csv_import_log("Date,Description,Amount,Balance\n30/04/2026,Payment,-50,0\n")
+		doc.reload()
+		doc.insert_transactions()
+		self.assertEqual(
+			frappe.db.get_value(
+				"Bank Account Balance", {"bank_account": self.bank_account, "date": "2026-04-30"}, "balance"
+			),
+			0,
+		)
 
 	def test_csv_set_header_index_preserves_mapping(self):
 		"""Clearing the header keeps the user's mapping; it is not re-guessed."""
