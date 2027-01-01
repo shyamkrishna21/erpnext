@@ -867,6 +867,8 @@ def make_return_doc(doctype: str, source_name: str, target_doc=None, return_agai
 			doc.set_warehouse = default_warehouse_for_sales_return
 
 		if doc.doctype in ["Sales Invoice", "Purchase Invoice"]:
+			doc.payment_terms_template = ""
+			doc.payment_schedule = []
 			doc.tax_withholding_group = source.tax_withholding_group
 			doc.ignore_tax_withholding_threshold = source.ignore_tax_withholding_threshold
 
@@ -913,8 +915,6 @@ def make_return_doc(doctype: str, source_name: str, target_doc=None, return_agai
 			elif doc.doctype == "Purchase Invoice":
 				doc.paid_amount = -1 * source.paid_amount
 				doc.base_paid_amount = -1 * source.base_paid_amount
-				doc.payment_terms_template = ""
-				doc.payment_schedule = []
 
 		if doc.get("is_return") and hasattr(doc, "packed_items"):
 			update_packed_items(doc)

@@ -2056,6 +2056,20 @@ class TestSalesInvoice(ERPNextTestSuite):
 		si = make_sales_invoice(dn.name)
 		si.save()
 
+	def test_credit_note_does_not_copy_payment_schedule(self):
+		invoice = create_sales_invoice(do_not_save=True)
+		invoice.payment_terms_template = "_Test Payment Term Template 3"
+		invoice.submit()
+		self.assertEqual(len(invoice.payment_schedule), 1)
+
+		credit_note = make_return_doc("Sales Invoice", invoice.name)
+		# The schedule is hidden on returns, so it must already be empty before the first save.
+		self.assertFalse(credit_note.payment_schedule)
+		self.assertFalse(credit_note.payment_terms_template)
+
+		credit_note.due_date = None
+		credit_note.save()
+
 	def test_return_sales_invoice(self):
 		make_stock_entry(item_code="_Test Item", target="Stores - TCP1", qty=50, basic_rate=100)
 
